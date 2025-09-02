@@ -1,0 +1,90 @@
+module fir_filter(
+    input clk,
+    input reset,
+    input signed [15:0] data_in,
+    output signed [31:0] data_out
+);
+
+parameter N_TAPS = 16;
+reg signed [15:0] coeffs [0:N_TAPS-1];
+reg signed [15:0] shift_reg [0:N_TAPS-1];
+reg signed [31:0] result;
+
+initial begin
+    coeffs[0] = 16'h0080; // Example coefficient
+    coeffs[1] = 16'h00C0; // Example coefficient
+    // Initialize other coefficients...
+end
+
+always @(posedge clk or posedge reset) begin
+    if (reset) begin
+        // Initialize shift register
+        for (int i = 0; i < N_TAPS; i++) begin
+            shift_reg[i] <= 16'd0;
+        end
+        result <= 32'd0;
+    end else begin
+        // Shift data in
+        for (int i = N_TAPS-1; i > 0; i--) begin
+            shift_reg[i] <= shift_reg[i-1];
+        end
+        shift_reg[0] <= data_in;
+
+        // Perform MAC operations
+        result <= 32'd0;
+        for (int i = 0; i < N_TAPS; i++) begin
+            result <= result + (coeffs[i] * shift_reg[i]);
+        end
+    end
+end
+
+assign data_out = result;
+
+endmodule
+
+#TEST BENCH
+
+module fir_filter_tb;
+
+reg clk;
+reg reset;
+reg signed [15:0] data_in;
+wire signed [31:0] data_out;
+
+fir_filter uut (
+    .clk(clk),
+    .reset(reset),
+    .data_in(data_in),
+    .data_out(data_out)
+);
+
+initial begin
+   $dumpfile("dump.vcd");
+   $dumpvars;
+    
+    clk = 0;
+    reset = 1;
+    data_in = 0;
+    #100 reset = 0;
+    forever #5 clk = ~clk;
+end
+
+initial begin
+    #100;
+    // Input data
+    for (int i = 0; i < 100; i++) begin
+        data_in = $random;
+        #10;
+    end
+    #100 $finish;
+end
+
+initial $monitor(
+    "Time = %t, Data In = %d, Data Out = %d",
+    $time, data_in, data_out
+);
+
+endmodule
+
+
+
